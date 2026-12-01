@@ -1,7 +1,7 @@
 <template>
   <div class="container">
     <div class="title">
-      <div class="back-home">
+      <div class="back-home" @click="backHome">
         <el-icon><Back /></el-icon>回到首页
       </div>
       <div class="title-text">
@@ -57,6 +57,10 @@ import { useRouter } from "vue-router";
 
 const router = useRouter();
 
+const backHome = () => {
+  router.push("/");
+};
+
 const ruleFormRef = ref<FormInstance>();
 
 const formData = reactive({
@@ -98,7 +102,15 @@ const submitForm = async (formEl: FormInstance | undefined) => {
   width: 384px;
   .title {
     .back-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       margin-bottom: 60px;
+      cursor: pointer;
+      transition: color 0.2s ease;
+      &:hover {
+        color: #409eff;
+      }
     }
     .title-text {
       text-align: center;
