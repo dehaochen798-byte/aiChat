@@ -11,14 +11,14 @@
           心理助手，为你提供安全、贴心、随时随地的情绪支持。
         </p>
         <div class="hero-actions">
-          <el-button size="large" @click="handleClick">
+          <el-button size="large" @click="handleNavigate('/consultations')">
             开始倾诉，获得陪伴
           </el-button>
           <el-button
             size="large"
             style="border-color: #fff"
             color="transparent"
-            @click="handleClick"
+            @click="handleNavigate('/emotion-diary')"
           >
             记录心情，释放感情
           </el-button>
@@ -35,9 +35,14 @@
   </div>
 </template>
 <script setup lang="ts">
-import { ref } from "vue";
+import { useRouter } from "vue-router";
 
+const router = useRouter();
 const iconImg = new URL("@/assets/images/robot-fill.png", import.meta.url).href;
+
+const handleNavigate = (path: string) => {
+  router.push(path);
+};
 </script>
 <style scoped lang="scss">
 .home-container {

@@ -23,6 +23,7 @@
             v-for="session in sessionList"
             :key="session.id"
             class="session-item"
+            :class="{ active: currentSession?.sessionId === String(session.id) }"
             @click="handleSessionClick(session)"
           >
             <div class="session-info">
@@ -50,7 +51,7 @@
                   text
                   type="danger"
                   size="small"
-                  @click="handleDeleteSession(session)"
+                  @click.stop="handleDeleteSession(session)"
                 >
                   <el-icon><DeleteFilled /></el-icon>
                 </el-button>
@@ -81,7 +82,7 @@
         </el-button>
       </div>
       <!-- 聊天信息区域 -->
-      <div class="chat-messages">
+      <div ref="messagesContainer" class="chat-messages">
         <!-- 没有数据的时候 -->
         <div v-if="message.length === 0" class="message-item ai-message">
           <div class="message-avatar">
@@ -116,9 +117,13 @@
           </div>
           <div class="message-content">
             <div class="message-bubble">
+              <!-- ai 错误提示 -->
+              <div v-if="item.error" class="error-message">
+                {{ item.content }}
+              </div>
               <!-- ai 正在思考中 -->
               <div
-                v-if="
+                v-else-if="
                   item.senderType === 2 && isAITyping === true && !item.content
                 "
                 class="typing-indicator"
@@ -127,18 +132,16 @@
                 <div class="typing-dot"></div>
                 <div class="typing-dot"></div>
               </div>
-              <!-- ai错误提示 -->
-
               <!-- ai 正常消息 -->
               <MarkdownRenderer
                 v-else-if="item.senderType === 2 && item.content"
                 :content="item.content"
                 :isAiMessage="true"
               />
-              <p v-else v-html="formatMessageContent(item.content)"></p>
+              <p v-else>{{ item.content }}</p>
             </div>
             <div class="message-time">
-              {{ item.senderType === 1 ? item.createdAt : "正在输入" }}
+              {{ item.senderType === 1 || item.createdAt ? item.createdAt : "正在输入" }}
             </div>
           </div>
         </div>
@@ -168,12 +171,13 @@
   </div>
 </template>
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { nextTick, onMounted, ref } from "vue";
 import {
   deleteSession,
   getSessionDetail,
   getSessionList,
   startSession,
+  streamChat,
 } from "@/api/frontend";
 import { ElMessage } from "element-plus";
 import type {
@@ -192,13 +196,22 @@ interface Session {
   sessionTitle: string;
 }
 
+type ChatMessage = frontendConsultationDetailMessageAll & {
+  error?: boolean;
+};
+
 const createNewFrontendSession = () => {
-  const newSession = {
+  if (isAITyping.value) {
+    ElMessage.warning("AI正在回复中，请稍后再新建会话");
+    return;
+  }
+  currentSession.value = {
     sessionId: `temp${Date.now()}`,
     status: "TEMP",
     sessionTitle: "新会话",
   };
-  currentSession.value = newSession;
+  message.value = [];
+  scrollToBottom();
 };
 
 //当前会话信息
@@ -206,68 +219,134 @@ const currentSession = ref<Session | null>(null);
 const sessionList = ref<frontendConsultationSessionListResponse[]>([]);
 
 //定义对话消息
-const message = ref<frontendConsultationDetailMessageAll[]>([]);
+const message = ref<ChatMessage[]>([]);
 //用户输入的消息
 const userMessage = ref("");
 //是否正在输入中
 const isAITyping = ref(false);
+//消息区域 DOM，用于自动滚到底部
+const messagesContainer = ref<HTMLElement | null>(null);
 
-//处理键盘事件
-const handleKeyDown = (e: { key: string }) => {
-  if (e.key === "Enter") {
+const scrollToBottom = () => {
+  nextTick(() => {
+    const el = messagesContainer.value;
+    if (el) el.scrollTop = el.scrollHeight;
+  });
+};
+
+const nowTime = () =>
+  new Date().toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+//处理键盘事件：Enter 发送，Shift+Enter 换行
+const handleKeyDown = (e: KeyboardEvent) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
     sendMessage();
   }
 };
 
 //用户发送消息
 const sendMessage = async () => {
-  if (!userMessage.value.trim()) {
-    return;
-  }
+  const content = userMessage.value.trim();
+  if (!content) return;
   if (isAITyping.value) {
-    ElMessage.error({
-      message: "AI正在处理中，请稍后再发送",
-    });
+    ElMessage.error("AI正在处理中，请稍后再发送");
     return;
   }
 
-  const message = userMessage.value.trim();
   userMessage.value = "";
 
-  //没有会话，临时会话，创建新会话
-  if (currentSession.value?.status === "TEMP") {
-    await startNewSession(message);
-  } else {
-    createNewFrontendSession();
-  }
-};
-
-const startNewSession = async (message: string) => {
-  const sessionParams = {
-    initialMessage: message,
-    sessionTitle: "",
+  // 先在本地渲染用户消息与 AI 占位消息
+  const tempId = -Date.now();
+  const userMsg: ChatMessage = {
+    id: tempId,
+    sessionId: Number(currentSession.value?.sessionId) || 0,
+    senderType: 1,
+    senderTypeDesc: "用户",
+    messageType: 1,
+    messageTypeDesc: "文本",
+    content,
+    createdAt: nowTime(),
+    contentLength: content.length,
+    contentPreview: content.slice(0, 50),
   };
+  const aiMsg: ChatMessage = {
+    id: tempId - 1,
+    sessionId: userMsg.sessionId,
+    senderType: 2,
+    senderTypeDesc: "AI助手",
+    messageType: 2,
+    messageTypeDesc: "Markdown",
+    content: "",
+    createdAt: "",
+    contentLength: 0,
+    contentPreview: "",
+  };
+  message.value.push(userMsg, aiMsg);
+  isAITyping.value = true;
+  scrollToBottom();
 
-  if (currentSession.value?.sessionTitle === "新会话") {
-    sessionParams.sessionTitle = `ai助手-${new Date().toLocaleString()}`;
-  } else {
-    sessionParams.sessionTitle = currentSession.value?.sessionTitle || "";
-  }
+  try {
+    let sessionId = currentSession.value?.sessionId ?? "";
+    let skipUserMessage = false;
 
-  //创建新会话
-  await startSession(sessionParams).then((res) => {
-    const sessionData = {
-      sessionId: res.sessionId,
-      status: res.status,
-      sessionTitle: sessionParams.sessionTitle,
-    };
-    //如果现在是临时会话，要覆盖当前会话信息
-    if (currentSession.value && currentSession.value?.status === "TEMP") {
-      Object.assign(currentSession.value, sessionData);
-    } else {
-      currentSession.value = sessionData;
+    // 临时会话先建会话：首条用户消息已由 /session/start 落库
+    if (currentSession.value?.status === "TEMP") {
+      const title = `ai助手-${new Date().toLocaleString("zh-CN")}`;
+      const res = await startSession({
+        initialMessage: content,
+        sessionTitle: title,
+      });
+      sessionId = String(res.sessionId);
+      currentSession.value = {
+        sessionId,
+        status: res.status || "ACTIVE",
+        sessionTitle: title,
+      };
+      skipUserMessage = true;
+      await getSessionPage();
     }
-  });
+
+    userMsg.sessionId = Number(sessionId) || 0;
+    aiMsg.sessionId = userMsg.sessionId;
+
+    await streamChat(
+      { sessionId, content, skipUserMessage },
+      {
+        onMeta: (meta) => {
+          if (meta.userMessageId) userMsg.id = meta.userMessageId;
+          if (meta.assistantMessageId) aiMsg.id = meta.assistantMessageId;
+          if (meta.aiModel) aiMsg.aiModel = meta.aiModel;
+        },
+        onDelta: (delta) => {
+          aiMsg.content += delta;
+          scrollToBottom();
+        },
+        onDone: () => {
+          aiMsg.createdAt = nowTime();
+          aiMsg.contentLength = aiMsg.content.length;
+          aiMsg.contentPreview = aiMsg.content.slice(0, 50);
+          getSessionPage();
+        },
+        onError: (msg) => {
+          aiMsg.error = true;
+          aiMsg.content = msg;
+          aiMsg.createdAt = nowTime();
+        },
+      },
+    );
+  } catch (err) {
+    aiMsg.error = true;
+    aiMsg.content = err instanceof Error ? err.message : "发送失败，请稍后再试";
+    aiMsg.createdAt = nowTime();
+  } finally {
+    isAITyping.value = false;
+    scrollToBottom();
+  }
 };
 
 //更新会话列表
@@ -285,32 +364,38 @@ const getSessionPage = async () => {
 const handleSessionClick = async (
   session: frontendConsultationSessionListResponse,
 ) => {
-  const res = await getSessionDetail(session.id.toString());
-  if (res) {
-    message.value = res || [];
+  if (isAITyping.value) {
+    ElMessage.warning("AI正在回复中，请稍后再切换会话");
+    return;
   }
+  currentSession.value = {
+    sessionId: String(session.id),
+    status: "ACTIVE",
+    sessionTitle: session.sessionTitle,
+  };
+  const res = await getSessionDetail(String(session.id));
+  message.value = res ?? [];
+  scrollToBottom();
 };
 
 //删除会话
 const handleDeleteSession = async (
   session: frontendConsultationSessionListResponse,
 ) => {
-  await deleteSession(session.id.toString())
-    .then((res) => {
-      if (res) {
-        ElMessage.success("删除成功");
-        getSessionPage();
-      } else {
-        throw new Error("删除失败");
-      }
-    })
-    .catch((err) => {
-      ElMessage.error(err.message);
-    });
-};
-
-const formatMessageContent = (content: string) => {
-  return content.replace(/\n/g, "<br>");
+  try {
+    const success = await deleteSession(String(session.id));
+    if (!success) {
+      ElMessage.error("删除失败");
+      return;
+    }
+    ElMessage.success("删除成功");
+    if (currentSession.value?.sessionId === String(session.id)) {
+      createNewFrontendSession();
+    }
+    await getSessionPage();
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : "删除失败");
+  }
 };
 
 onMounted(() => {
@@ -811,6 +896,10 @@ onMounted(() => {
             animation: fadeInUp 0.4s ease-out;
             border: 1px solid rgba(251, 146, 60, 0.1);
             box-shadow: 0 4px 16px rgba(251, 146, 60, 0.05);
+            p {
+              margin: 0;
+              white-space: pre-wrap;
+            }
             .typing-indicator {
               display: flex;
               gap: 4px;

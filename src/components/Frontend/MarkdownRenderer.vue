@@ -18,6 +18,14 @@ const props = defineProps({
   },
 });
 
+// 只允许 http(s)、站内绝对路径与锚点，避免 javascript: 之类的链接注入
+const safeUrl = (url: string) => {
+  const trimmed = url.trim();
+  return /^(https?:\/\/|\/|#)/i.test(trimmed)
+    ? trimmed.replace(/"/g, "&quot;")
+    : "#";
+};
+
 // 简单的Markdown渲染器
 const renderedContent = computed(() => {
   let html = props.content;
@@ -26,7 +34,7 @@ const renderedContent = computed(() => {
   html = html.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
   // 处理代码块（```）
-  html = html.replace(/```(\w+)?\n([\s\S]*?)\n```/g, (match, lang, code) => {
+  html = html.replace(/```(\w+)?\n([\s\S]*?)\n```/g, (_match, lang, code) => {
     return `<pre class="code-block"><code class="language-${lang || "text"}">${code.trim()}</code></pre>`;
   });
 
@@ -47,7 +55,8 @@ const renderedContent = computed(() => {
   // 处理链接
   html = html.replace(
     /\[([^\]]+)\]\(([^)]+)\)/g,
-    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
+    (_match, label: string, url: string) =>
+      `<a href="${safeUrl(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`,
   );
 
   // 处理无序列表
