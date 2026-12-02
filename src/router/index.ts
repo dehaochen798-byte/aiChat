@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { resolveRouteDecision } from "./guardDecision";
 
 //路由配置
 const managerRouter = [
@@ -107,30 +108,25 @@ const router = createRouter({
   routes: [...managerRouter, ...frontendRouters],
 });
 
-// 路由守卫
-router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem("token");
-  if (token) {
-    const userInfo = JSON.parse(localStorage.getItem("userInfo") || "{}");
-    if (userInfo.userType === 2) {
-      if (to.path.startsWith("/manage")) {
-        next();
-      } else {
-        next("/manage/dashboard");
-      }
-    } else if (userInfo.userType === 1) {
-      if (to.path.startsWith("/manage") || to.path.startsWith("/auth")) {
-        next("/");
-      } else {
-        next();
-      }
-    }
+// 路由守卫：决策逻辑抽到 guardDecision.ts，保证任何分支都会调用 next()
+// 注意：vue-router 依赖参数位置识别 next，故保留 _from 占位；下划线前缀避免 TS6133
+router.beforeEach((to, _from, next) => {
+  const decision = resolveRouteDecision({
+    path: to.path,
+    token: localStorage.getItem("token"),
+    userInfoRaw: localStorage.getItem("userInfo"),
+  });
+
+  // userType 非法（脏数据 / 解析失败）时清理无效登录态
+  if (decision.clearCredentials) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("userInfo");
+  }
+
+  if (decision.action === "redirect") {
+    next(decision.to);
   } else {
-    if (to.path.startsWith("/manage")) {
-      next("/auth/login");
-    } else {
-      next();
-    }
+    next();
   }
 });
 
