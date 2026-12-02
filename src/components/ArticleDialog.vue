@@ -106,7 +106,7 @@
       <el-button @click="handleClose">取消</el-button>
       <el-button
         type="primary"
-        @click="handleSubmit(formRef)"
+        @click="handleSubmit"
         :loading="loading"
         >{{ isEdit ? "更新文章" : "创建文章" }}</el-button
       >
@@ -177,8 +177,10 @@ watch(
     if (newVal) {
       nextTick(() => {
         Object.assign(formData, newVal);
-        //使用现有的id
-        coverImage.value = fileBaseUrl + newVal.coverImage;
+        // 无封面时不要拼出 "...undefined"
+        coverImage.value = newVal.coverImage
+          ? fileBaseUrl + newVal.coverImage
+          : "";
         if (!newVal.id) return;
         businessId.value = newVal.id;
       });
@@ -286,7 +288,6 @@ const handleRemove = () => {
 
 //富文本
 const handleContentChange = (data: { html: string; text: string }) => {
-  console.log(data);
   formData.content = data.html;
 };
 
@@ -308,50 +309,42 @@ const btnPreview = ref<boolean>(false);
 //提交
 const formRef = ref<any>(null);
 const loading = ref<boolean>(false);
-const handleSubmit = async (formRef: any) => {
-  // console.log(formRef,"biaodanyaunsu");
-  formRef.validate((valid: boolean, fields: any) => {
-    if (valid) {
-      // console.log(formData);
-      loading.value = true;
-    }
-    if (!formData.tagArray) {
-      return;
-    }
-    const submitData = {
-      ...formData,
 
-      tags: formData.tagArray.join(","),
-    };
-    delete submitData.tagArray;
+// 构造提交数据：把 tagArray 拼成 tags 字符串并移除多余字段
+const buildSubmitData = () => {
+  const { tagArray, ...rest } = formData;
+  return { ...rest, tags: (tagArray ?? []).join(",") };
+};
 
-    if (!isEdit.value) {
-      createArticle(submitData).then((res) => {
-        console.log(res);
-        if (res.id) {
-          ElMessage.success("创建成功");
-          dialogVisible.value = false;
-          loading.value = false;
-          emit("success");
-        } else {
-          ElMessage.error("创建失败");
-          loading.value = false;
-        }
-      });
-    } else {
-      if (!props.article || !props.article.id) {
-        ElMessage.error("文章不存在");
-        loading.value = false;
-        return;
-      }
-      updateArticle(props.article.id, submitData).then((res) => {
-        loading.value = false;
-        emit("success");
-      });
-    }
-  });
+const handleSubmit = async () => {
+  // 校验失败直接返回：不发请求、不动 loading
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) return;
 
+  if (isEdit.value && (!props.article || !props.article.id)) {
+    ElMessage.error("文章不存在");
+    return;
+  }
+
+  const submitData = buildSubmitData();
   loading.value = true;
+  try {
+    if (isEdit.value) {
+      await updateArticle(props.article!.id!, submitData);
+      ElMessage.success("更新成功");
+    } else {
+      const res = await createArticle(submitData);
+      if (!res?.id) throw new Error("创建失败：服务端未返回文章 ID");
+      ElMessage.success("创建成功");
+    }
+    dialogVisible.value = false;
+    emit("success");
+  } catch (err) {
+    // BUG-02 后请求失败会 reject Error，这里统一兜底并复位 loading
+    ElMessage.error(err instanceof Error ? err.message : "保存失败，请稍后再试");
+  } finally {
+    loading.value = false;
+  }
 };
 </script>
 <style scoped lang="scss">

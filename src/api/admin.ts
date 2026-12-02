@@ -1,4 +1,5 @@
 import service from "@/utils/request";
+import { mockAdminApi } from "@/api/mockAdmin";
 import type { LoginResponse } from "@/type/login";
 import type {
   KnowledgeArticleList,
@@ -13,137 +14,135 @@ import type {
 import type { EmotionalQuery, EmotionalResponse } from "@/type/Emotional";
 import type { AnalyticsOverviewResponse } from "@/type/DashBoard";
 
-export function login(data: {
+/** 管理后台接口传输层：真实实现与 mock 实现保持同一组方法签名 */
+interface AdminTransport {
+  login: (data: { username: string; password: string }) => Promise<LoginResponse>;
+  logout: () => Promise<unknown>;
+  categoryTree: () => Promise<KnowledgeResponse[]>;
+  articlePage: (params: {
+    title?: string;
+    categoryId?: string;
+    status?: string;
+    authorName?: string;
+    currentPage?: string;
+    size?: string;
+  }) => Promise<KnowledgeArticleResponse>;
+  uploadFile: (
+    file: File,
+    businessInfo: { businessId: string },
+  ) => Promise<{ filePath: string }>;
+  createArticle: (data: KnowledgeFormData) => Promise<KnowledgeArticleList>;
+  getArticleDetail: (id: string) => Promise<KnowledgeArticleList>;
+  updateArticle: (id: string, data: KnowledgeFormData) => Promise<KnowledgeArticleList>;
+  publishArticleStatus: (
+    id: string,
+    data: { status: string },
+  ) => Promise<KnowledgeArticleList>;
+  deleteArticle: (id: string) => Promise<{ code: number; message: string }>;
+  getConsultationPage: (params: {
+    currentPage?: string;
+    size?: string;
+    emotionTag?: string;
+    total?: number;
+  }) => Promise<ConsultationSessions>;
+  getSessionDetail: (sessionId: string) => Promise<SessionDialogDetail[]>;
+  getEmotionalPage: (params: EmotionalQuery) => Promise<EmotionalResponse>;
+  deleteEmotional: (id: string) => Promise<{ code: number; message: string }>;
+  getAnalyticsOverview: () => Promise<AnalyticsOverviewResponse>;
+}
+
+const realAdminTransport: AdminTransport = {
+  login: (data) => service({ url: "/user/login", method: "post", data }),
+  logout: () => service.post("/user/logout"),
+  categoryTree: () => service.get("/knowledge/category/tree"),
+  articlePage: (params) => service.get("/knowledge/article/page", { params }),
+  uploadFile: (file, businessInfo) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("businessType", "ARTICLE");
+    formData.append("businessId", businessInfo.businessId);
+    formData.append("businessField", "cover");
+    return service.post("/file/upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  createArticle: (data) => service.post("/knowledge/article", data),
+  getArticleDetail: (id) => service.get(`/knowledge/article/${id}`),
+  updateArticle: (id, data) => service.put(`/knowledge/article/${id}`, data),
+  publishArticleStatus: (id, data) =>
+    service.put(`/knowledge/article/${id}/status`, data),
+  deleteArticle: (id) => service.delete(`/knowledge/article/${id}`),
+  getConsultationPage: (params) =>
+    service.get("/psychological-chat/sessions", { params }),
+  getSessionDetail: (sessionId) =>
+    service.get(`/psychological-chat/sessions/${sessionId}/messages`),
+  getEmotionalPage: (params) => service.get("/emotion-diary/admin/page", { params }),
+  deleteEmotional: (id) => service.delete(`/emotion-diary/admin/${id}`),
+  getAnalyticsOverview: () => service.get("/data-analytics/overview"),
+};
+
+// 唯一开关：.env.development 中 VITE_MOCK_ADMIN=1 时使用内存 mock
+const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_MOCK_ADMIN === "1";
+const adminTransport: AdminTransport = USE_MOCK ? mockAdminApi : realAdminTransport;
+
+export const login = (data: {
   username: string;
   password: string;
-}): Promise<LoginResponse> {
-  return service({
-    url: "/user/login",
-    method: "post",
-    data,
-  });
-}
+}): Promise<LoginResponse> => adminTransport.login(data);
 
-//知识文章
-export function categoryTree(): Promise<KnowledgeResponse[]> {
-  return service.get("/knowledge/category/tree");
-}
+export const logout = () => adminTransport.logout();
 
-export function articlePage(params: {
+export const categoryTree = (): Promise<KnowledgeResponse[]> =>
+  adminTransport.categoryTree();
+
+export const articlePage = (params: {
   title?: string;
   categoryId?: string;
   status?: string;
   authorName?: string;
   currentPage?: string;
   size?: string;
-}): Promise<KnowledgeArticleResponse> {
-  return service.get("/knowledge/article/page", { params });
-}
+}): Promise<KnowledgeArticleResponse> => adminTransport.articlePage(params);
 
-export function uploadFile(
+export const uploadFile = (
   file: File,
-  businessInfo: {
-    businessId: string;
-  },
-): Promise<{
-  filePath: string;
-}> {
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("businessType", "ARTICLE");
-  formData.append("businessId", businessInfo.businessId);
-  formData.append("businessField", "cover");
+  businessInfo: { businessId: string },
+): Promise<{ filePath: string }> => adminTransport.uploadFile(file, businessInfo);
 
-  return service.post("/file/upload", formData, {
-    headers: {
-      "Content-Type": "multipart/form-data",
-    },
-  });
-}
+export const createArticle = (data: KnowledgeFormData): Promise<KnowledgeArticleList> =>
+  adminTransport.createArticle(data);
 
-export function createArticle(data: KnowledgeFormData): Promise<{
-  id: string;
-  categoryId: number;
-  categoryName: string;
-  title: string;
-  summary: string;
-  content: string;
-  coverImage: string;
-  tags: string;
-  tagArray: string[];
-  authorId: number;
-  authorName: string;
-  readCount: number;
-  status: number;
-  statusText: string;
-  isFavorited: boolean;
-  createdAt: string;
-  updatedAt: string;
-}> {
-  return service.post("/knowledge/article", data);
-}
+export const getArticleDetail = (id: string): Promise<KnowledgeArticleList> =>
+  adminTransport.getArticleDetail(id);
 
-export function getArticleDetail(id: string): Promise<KnowledgeArticleList> {
-  return service.get(`/knowledge/article/${id}`);
-}
-
-export function updateArticle(
+export const updateArticle = (
   id: string,
   data: KnowledgeFormData,
-): Promise<KnowledgeArticleList> {
-  return service.put(`/knowledge/article/${id}`, data);
-}
+): Promise<KnowledgeArticleList> => adminTransport.updateArticle(id, data);
 
-export function publishArticleStatus(
+export const publishArticleStatus = (
   id: string,
   data: { status: string },
-): Promise<KnowledgeArticleList> {
-  return service.put(`/knowledge/article/${id}/status`, data);
-}
+): Promise<KnowledgeArticleList> => adminTransport.publishArticleStatus(id, data);
 
-export function deleteArticle(id: string): Promise<{
-  code: number;
-  message: string;
-}> {
-  return service.delete(`/knowledge/article/${id}`);
-}
+export const deleteArticle = (id: string): Promise<{ code: number; message: string }> =>
+  adminTransport.deleteArticle(id);
 
-//咨询记录
-export function getConsultationPage(params: {
+export const getConsultationPage = (params: {
   currentPage?: string;
   size?: string;
   emotionTag?: string;
   total?: number;
-}): Promise<ConsultationSessions> {
-  return service.get("/psychological-chat/sessions", { params });
-}
+}): Promise<ConsultationSessions> => adminTransport.getConsultationPage(params);
 
-export function getSessionDetail(
-  sessionId: string,
-): Promise<SessionDialogDetail[]> {
-  return service.get(`/psychological-chat/sessions/${sessionId}/messages`);
-}
+export const getSessionDetail = (sessionId: string): Promise<SessionDialogDetail[]> =>
+  adminTransport.getSessionDetail(sessionId);
 
-//情绪日志
-export function getEmotionalPage(
-  params: EmotionalQuery,
-): Promise<EmotionalResponse> {
-  return service.get("/emotion-diary/admin/page", { params });
-}
+export const getEmotionalPage = (params: EmotionalQuery): Promise<EmotionalResponse> =>
+  adminTransport.getEmotionalPage(params);
 
-export function deleteEmotional(id: string): Promise<{
-  code: number;
-  message: string;
-}> {
-  return service.delete(`/emotion-diary/admin/${id}`);
-}
+export const deleteEmotional = (id: string): Promise<{ code: number; message: string }> =>
+  adminTransport.deleteEmotional(id);
 
-//数据分析
-export function getAnalyticsOverview(): Promise<AnalyticsOverviewResponse> {
-  return service.get("/data-analytics/overview");
-}
-
-//退出登录
-export function logout() {
-  return service.post("/user/logout");
-}
+export const getAnalyticsOverview = (): Promise<AnalyticsOverviewResponse> =>
+  adminTransport.getAnalyticsOverview();
