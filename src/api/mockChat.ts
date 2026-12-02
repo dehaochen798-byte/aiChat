@@ -7,6 +7,7 @@ import type {
   frontendConsultationSessionListResponse,
   frontendConsultationSessionResponse,
 } from "@/type/Frontend/Consultations";
+import { mockStreamConfig } from "@/config";
 
 interface MockSession {
   id: number;
@@ -155,7 +156,9 @@ async function mockStreamResponse(
     "谢谢你的分享，我在这里陪你慢慢聊。";
   const assistantId = ++messageSeq;
   const encoder = new TextEncoder();
-  const chunks = reply.match(/[\s\S]{1,3}/g) ?? [reply];
+  const chunks =
+    reply.match(new RegExp(`[\\s\\S]{1,${mockStreamConfig.chunkSize}}`, "g")) ??
+    [reply];
 
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -174,7 +177,7 @@ async function mockStreamResponse(
         });
         for (const chunk of chunks) {
           if (signal?.aborted) break;
-          await sleep(35);
+          await sleep(mockStreamConfig.intervalMs);
           full += chunk;
           send("delta", { content: chunk });
         }
@@ -190,7 +193,7 @@ async function mockStreamResponse(
               completion: full.length,
               total: 120 + full.length,
             },
-            latencyMs: chunks.length * 35,
+            latencyMs: chunks.length * mockStreamConfig.intervalMs,
           });
         }
       } finally {
