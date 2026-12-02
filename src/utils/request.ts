@@ -17,12 +17,15 @@ service.interceptors.request.use(
   },
   (error) => {
     return Promise.reject(error);
-  }
+  },
 );
 
 service.interceptors.response.use(
   (response) => {
-    const decision = resolveResponseDecision(response.data, response.config.url);
+    const decision = resolveResponseDecision(
+      response.data,
+      response.config.url,
+    );
 
     if (decision.type === "success") {
       return decision.data;
@@ -45,7 +48,7 @@ service.interceptors.response.use(
   },
   (error) => {
     return Promise.reject(error);
-  }
+  },
 );
 
 export default service;

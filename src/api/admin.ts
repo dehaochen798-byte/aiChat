@@ -16,7 +16,10 @@ import type { AnalyticsOverviewResponse } from "@/type/DashBoard";
 
 /** 管理后台接口传输层：真实实现与 mock 实现保持同一组方法签名 */
 interface AdminTransport {
-  login: (data: { username: string; password: string }) => Promise<LoginResponse>;
+  login: (data: {
+    username: string;
+    password: string;
+  }) => Promise<LoginResponse>;
   logout: () => Promise<unknown>;
   categoryTree: () => Promise<KnowledgeResponse[]>;
   articlePage: (params: {
@@ -33,7 +36,10 @@ interface AdminTransport {
   ) => Promise<{ filePath: string }>;
   createArticle: (data: KnowledgeFormData) => Promise<KnowledgeArticleList>;
   getArticleDetail: (id: string) => Promise<KnowledgeArticleList>;
-  updateArticle: (id: string, data: KnowledgeFormData) => Promise<KnowledgeArticleList>;
+  updateArticle: (
+    id: string,
+    data: KnowledgeFormData,
+  ) => Promise<KnowledgeArticleList>;
   publishArticleStatus: (
     id: string,
     data: { status: string },
@@ -76,14 +82,17 @@ const realAdminTransport: AdminTransport = {
     service.get("/psychological-chat/sessions", { params }),
   getSessionDetail: (sessionId) =>
     service.get(`/psychological-chat/sessions/${sessionId}/messages`),
-  getEmotionalPage: (params) => service.get("/emotion-diary/admin/page", { params }),
+  getEmotionalPage: (params) =>
+    service.get("/emotion-diary/admin/page", { params }),
   deleteEmotional: (id) => service.delete(`/emotion-diary/admin/${id}`),
   getAnalyticsOverview: () => service.get("/data-analytics/overview"),
 };
 
 // 唯一开关：.env.development 中 VITE_MOCK_ADMIN=1 时使用内存 mock
 const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_MOCK_ADMIN === "1";
-const adminTransport: AdminTransport = USE_MOCK ? mockAdminApi : realAdminTransport;
+const adminTransport: AdminTransport = USE_MOCK
+  ? mockAdminApi
+  : realAdminTransport;
 
 export const login = (data: {
   username: string;
@@ -107,10 +116,12 @@ export const articlePage = (params: {
 export const uploadFile = (
   file: File,
   businessInfo: { businessId: string },
-): Promise<{ filePath: string }> => adminTransport.uploadFile(file, businessInfo);
+): Promise<{ filePath: string }> =>
+  adminTransport.uploadFile(file, businessInfo);
 
-export const createArticle = (data: KnowledgeFormData): Promise<KnowledgeArticleList> =>
-  adminTransport.createArticle(data);
+export const createArticle = (
+  data: KnowledgeFormData,
+): Promise<KnowledgeArticleList> => adminTransport.createArticle(data);
 
 export const getArticleDetail = (id: string): Promise<KnowledgeArticleList> =>
   adminTransport.getArticleDetail(id);
@@ -123,9 +134,12 @@ export const updateArticle = (
 export const publishArticleStatus = (
   id: string,
   data: { status: string },
-): Promise<KnowledgeArticleList> => adminTransport.publishArticleStatus(id, data);
+): Promise<KnowledgeArticleList> =>
+  adminTransport.publishArticleStatus(id, data);
 
-export const deleteArticle = (id: string): Promise<{ code: number; message: string }> =>
+export const deleteArticle = (
+  id: string,
+): Promise<{ code: number; message: string }> =>
   adminTransport.deleteArticle(id);
 
 export const getConsultationPage = (params: {
@@ -135,13 +149,17 @@ export const getConsultationPage = (params: {
   total?: number;
 }): Promise<ConsultationSessions> => adminTransport.getConsultationPage(params);
 
-export const getSessionDetail = (sessionId: string): Promise<SessionDialogDetail[]> =>
-  adminTransport.getSessionDetail(sessionId);
+export const getSessionDetail = (
+  sessionId: string,
+): Promise<SessionDialogDetail[]> => adminTransport.getSessionDetail(sessionId);
 
-export const getEmotionalPage = (params: EmotionalQuery): Promise<EmotionalResponse> =>
-  adminTransport.getEmotionalPage(params);
+export const getEmotionalPage = (
+  params: EmotionalQuery,
+): Promise<EmotionalResponse> => adminTransport.getEmotionalPage(params);
 
-export const deleteEmotional = (id: string): Promise<{ code: number; message: string }> =>
+export const deleteEmotional = (
+  id: string,
+): Promise<{ code: number; message: string }> =>
   adminTransport.deleteEmotional(id);
 
 export const getAnalyticsOverview = (): Promise<AnalyticsOverviewResponse> =>

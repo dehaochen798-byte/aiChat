@@ -21,12 +21,11 @@ const sessions: MockSession[] = [];
 let sessionSeq = 1000;
 let messageSeq = 5000;
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const nowText = () =>
-  new Date()
-    .toLocaleString("zh-CN", { hour12: false })
-    .replace(/\//g, "-");
+  new Date().toLocaleString("zh-CN", { hour12: false }).replace(/\//g, "-");
 
 const lastOf = <T>(list: T[]): T | undefined => list[list.length - 1];
 
@@ -156,9 +155,9 @@ async function mockStreamResponse(
     "谢谢你的分享，我在这里陪你慢慢聊。";
   const assistantId = ++messageSeq;
   const encoder = new TextEncoder();
-  const chunks =
-    reply.match(new RegExp(`[\\s\\S]{1,${mockStreamConfig.chunkSize}}`, "g")) ??
-    [reply];
+  const chunks = reply.match(
+    new RegExp(`[\\s\\S]{1,${mockStreamConfig.chunkSize}}`, "g"),
+  ) ?? [reply];
 
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {

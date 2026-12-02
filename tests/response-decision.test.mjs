@@ -42,7 +42,10 @@ describe("BUG-02 响应拦截器决策", () => {
 
   test("b: 其它业务码（500/400/0/缺失）一律 fail，且不动凭证不跳转", () => {
     for (const code of ["500", "400", "0", "999", 500, undefined, null]) {
-      const result = decide({ code, msg: "服务器开小差" }, "/psychological-chat/sessions/1");
+      const result = decide(
+        { code, msg: "服务器开小差" },
+        "/psychological-chat/sessions/1",
+      );
       assert.equal(result.type, "fail", `code=${code} 应判失败`);
       assert.equal(result.clearCredentials, false);
       assert.equal(result.redirectToLogin, false);
@@ -52,11 +55,17 @@ describe("BUG-02 响应拦截器决策", () => {
 
   test("b: msg 缺失或为空时用兜底文案", () => {
     assert.equal(decide({ code: "500" }).message, "请求失败，请稍后再试");
-    assert.equal(decide({ code: "500", msg: "   " }).message, "请求失败，请稍后再试");
+    assert.equal(
+      decide({ code: "500", msg: "   " }).message,
+      "请求失败，请稍后再试",
+    );
   });
 
   test("c: code -1 非登录请求 → 清凭证 + 跳登录", () => {
-    const result = decide({ code: "-1", msg: "会话过期" }, "/psychological-chat/sessions");
+    const result = decide(
+      { code: "-1", msg: "会话过期" },
+      "/psychological-chat/sessions",
+    );
     assert.deepEqual(result, {
       type: "fail",
       message: "会话过期",
@@ -82,11 +91,19 @@ describe("BUG-02 响应拦截器决策", () => {
   test("d: 所有失败场景都不返回原始 response，调用方应收到 Error", () => {
     // 拦截器层面对 fail 决策统一 `Promise.reject(new Error(message))`
     // 此处验证决策对象不含任何 response 透传字段
-    const result = decide({ code: "500", data: { secret: 1 }, headers: {}, status: 500 });
+    const result = decide({
+      code: "500",
+      data: { secret: 1 },
+      headers: {},
+      status: 500,
+    });
     assert.equal(result.type, "fail");
     assert.equal(Object.hasOwn(result, "data"), false);
     assert.equal(Object.hasOwn(result, "status"), false);
-    assert.ok(result.message.length > 0, "必须有可用 message 供 new Error() 使用");
+    assert.ok(
+      result.message.length > 0,
+      "必须有可用 message 供 new Error() 使用",
+    );
   });
 
   test("边界：响应体为空 / 非对象 / 数组时不崩溃，按失败处理", () => {
@@ -99,9 +116,29 @@ describe("BUG-02 响应拦截器决策", () => {
   });
 
   test("穷举：任意输入都返回合法决策，不存在未定义分支", () => {
-    const codes = ["200", 200, "-1", -1, "500", "400", "0", 0, "", null, undefined, {}, []];
+    const codes = [
+      "200",
+      200,
+      "-1",
+      -1,
+      "500",
+      "400",
+      "0",
+      0,
+      "",
+      null,
+      undefined,
+      {},
+      [],
+    ];
     const msgs = [undefined, "", "   ", "自定义错误", 123, {}];
-    const urls = [undefined, "/api/user/login", "/user/login", "/manage/dashboard", "/api/list"];
+    const urls = [
+      undefined,
+      "/api/user/login",
+      "/user/login",
+      "/manage/dashboard",
+      "/api/list",
+    ];
 
     let count = 0;
     for (const c of codes) {
@@ -113,7 +150,9 @@ describe("BUG-02 响应拦截器决策", () => {
           if (result.type === "success") {
             assert.equal(result.data, "payload");
           } else {
-            assert.ok(typeof result.message === "string" && result.message.length > 0);
+            assert.ok(
+              typeof result.message === "string" && result.message.length > 0,
+            );
             assert.equal(typeof result.clearCredentials, "boolean");
             assert.equal(typeof result.redirectToLogin, "boolean");
             assert.equal(

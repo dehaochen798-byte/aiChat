@@ -11,14 +11,18 @@ const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const BASE = "http://127.0.0.1:5188";
 const DEBUG_PORT = 9333;
 
-const chrome = spawn(CHROME, [
-  "--headless=new",
-  `--remote-debugging-port=${DEBUG_PORT}`,
-  "--no-first-run",
-  "--no-default-browser-check",
-  "--user-data-dir=C:/Users/Asus/AppData/Local/Temp/aichat-cdp-test",
-  "about:blank",
-], { stdio: "ignore", detached: false });
+const chrome = spawn(
+  CHROME,
+  [
+    "--headless=new",
+    `--remote-debugging-port=${DEBUG_PORT}`,
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--user-data-dir=C:/Users/Asus/AppData/Local/Temp/aichat-cdp-test",
+    "about:blank",
+  ],
+  { stdio: "ignore", detached: false },
+);
 
 const sleep = (ms) => delay(ms);
 
@@ -49,7 +53,9 @@ function createCdp(ws) {
     new Promise((resolve, reject) => {
       const msgId = ++id;
       pending.set(msgId, (msg) =>
-        msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result),
+        msg.error
+          ? reject(new Error(JSON.stringify(msg.error)))
+          : resolve(msg.result),
       );
       ws.send(JSON.stringify({ id: msgId, method, params }));
     });
@@ -63,7 +69,9 @@ async function evaluate(cdp, expression) {
     awaitPromise: true,
   });
   if (r.exceptionDetails) {
-    throw new Error(r.exceptionDetails.exception?.description || "evaluate error");
+    throw new Error(
+      r.exceptionDetails.exception?.description || "evaluate error",
+    );
   }
   return r.result.value;
 }
@@ -71,7 +79,9 @@ async function evaluate(cdp, expression) {
 const results = [];
 function check(name, condition, detail = "") {
   results.push({ name, ok: !!condition, detail });
-  console.log(`${condition ? "PASS" : "FAIL"} ${name}${detail ? " — " + detail : ""}`);
+  console.log(
+    `${condition ? "PASS" : "FAIL"} ${name}${detail ? " — " + detail : ""}`,
+  );
 }
 
 try {
@@ -87,7 +97,9 @@ try {
   await sleep(2500);
 
   // 用 mock 账号登录（mock login 接受任意账号密码）
-  await evaluate(cdp, `
+  await evaluate(
+    cdp,
+    `
     (() => {
       const inputs = document.querySelectorAll('.el-form input');
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -95,15 +107,19 @@ try {
       if (inputs[1]) { setter.call(inputs[1], '123456'); inputs[1].dispatchEvent(new Event('input', { bubbles: true })); }
       return inputs.length;
     })()
-  `);
+  `,
+  );
   await sleep(300);
-  await evaluate(cdp, `
+  await evaluate(
+    cdp,
+    `
     (() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('登录'));
       btn?.click();
       return !!btn;
     })()
-  `);
+  `,
+  );
   await sleep(1500);
 
   const afterLogin = await evaluate(cdp, `location.pathname`);
@@ -113,33 +129,47 @@ try {
   await cdp.send("Page.navigate", { url: `${BASE}/manage/knowledge` });
   await sleep(2000);
 
-  const hasTable = await evaluate(cdp, `
+  const hasTable = await evaluate(
+    cdp,
+    `
     document.querySelectorAll('.el-table__row').length
-  `);
+  `,
+  );
   check("mock 文章列表加载", hasTable >= 2, `${hasTable} 行`);
 
   // 打开新增弹窗
-  await evaluate(cdp, `
+  await evaluate(
+    cdp,
+    `
     (() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新增');
       btn?.click();
       return !!btn;
     })()
-  `);
+  `,
+  );
   await sleep(600);
-  const dialogOpened = await evaluate(cdp, `!!document.querySelector('.el-dialog')`);
+  const dialogOpened = await evaluate(
+    cdp,
+    `!!document.querySelector('.el-dialog')`,
+  );
   check("新增弹窗打开", dialogOpened);
 
   // 场景1：校验失败 —— 直接点创建，标题为空
-  await evaluate(cdp, `
+  await evaluate(
+    cdp,
+    `
     (() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('创建文章'));
       btn?.click();
       return true;
     })()
-  `);
+  `,
+  );
   await sleep(800);
-  const scene1 = await evaluate(cdp, `
+  const scene1 = await evaluate(
+    cdp,
+    `
     (() => {
       const btns = [...document.querySelectorAll('button')];
       const submit = btns.find(b => b.textContent.includes('创建文章'));
@@ -149,34 +179,50 @@ try {
         errorShown: document.body.innerText.includes('请输入文章标题'),
       };
     })()
-  `);
-  check("校验失败不提交：弹窗仍在且无 loading", scene1.stillOpen && !scene1.loading, JSON.stringify(scene1));
+  `,
+  );
+  check(
+    "校验失败不提交：弹窗仍在且无 loading",
+    scene1.stillOpen && !scene1.loading,
+    JSON.stringify(scene1),
+  );
   check("校验失败有提示", scene1.errorShown);
 
   // 场景2：成功编辑（用已有文章，content 由 watch 回填，校验可通过）
-  await evaluate(cdp, `
+  await evaluate(
+    cdp,
+    `
     (() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '编辑');
       btn?.click();
       return true;
     })()
-  `);
+  `,
+  );
   await sleep(1000);
-  const scene2Before = await evaluate(cdp, `
+  const scene2Before = await evaluate(
+    cdp,
+    `
     (() => ({
       editorText: document.querySelector('.w-e-text-container [contenteditable]')?.innerText?.slice(0, 60) || '',
       hasUpdateBtn: [...document.querySelectorAll('button')].some(b => b.textContent.includes('更新文章')),
     }))()
-  `);
-  await evaluate(cdp, `
+  `,
+  );
+  await evaluate(
+    cdp,
+    `
     (() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('更新文章'));
       btn?.click();
       return true;
     })()
-  `);
+  `,
+  );
   await sleep(2500);
-  const scene2 = await evaluate(cdp, `
+  const scene2 = await evaluate(
+    cdp,
+    `
     (() => {
       const overlay = document.querySelector('.el-dialog__wrapper');
       const visible = overlay && getComputedStyle(overlay).display !== 'none' && overlay.offsetParent !== null;
@@ -186,19 +232,29 @@ try {
         successShown: document.body.innerText.includes('更新成功'),
       };
     })()
-  `);
-  check("成功编辑：弹窗关闭且有成功提示", scene2.dialogClosed && scene2.successShown, JSON.stringify({ ...scene2, before: scene2Before }));
+  `,
+  );
+  check(
+    "成功编辑：弹窗关闭且有成功提示",
+    scene2.dialogClosed && scene2.successShown,
+    JSON.stringify({ ...scene2, before: scene2Before }),
+  );
 
   // 场景3：mock 失败复位 loading —— 标题含 FAIL
-  await evaluate(cdp, `
+  await evaluate(
+    cdp,
+    `
     (() => {
       const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '新增');
       btn?.click();
       return true;
     })()
-  `);
+  `,
+  );
   await sleep(500);
-  await evaluate(cdp, `
+  await evaluate(
+    cdp,
+    `
     (() => {
       const titleInput = [...document.querySelectorAll('.el-dialog input')]
         .find(i => i.placeholder && i.placeholder.includes('文章标题'));
@@ -216,9 +272,12 @@ try {
       btn?.click();
       return true;
     })()
-  `);
+  `,
+  );
   await sleep(1500);
-  const scene3 = await evaluate(cdp, `
+  const scene3 = await evaluate(
+    cdp,
+    `
     (() => {
       const submit = [...document.querySelectorAll('button')].find(b => b.textContent.includes('创建文章'));
       return {
@@ -227,8 +286,13 @@ try {
         errorShown: document.body.innerText.includes('模拟创建失败'),
       };
     })()
-  `);
-  check("mock 失败：loading 复位且弹窗保留", scene3.dialogStillOpen && !scene3.loading, JSON.stringify(scene3));
+  `,
+  );
+  check(
+    "mock 失败：loading 复位且弹窗保留",
+    scene3.dialogStillOpen && !scene3.loading,
+    JSON.stringify(scene3),
+  );
   check("mock 失败：显示错误提示", scene3.errorShown);
 
   // 收集控制台错误
@@ -236,7 +300,9 @@ try {
   ws.close();
 
   const failed = results.filter((r) => !r.ok);
-  console.log(`\n结果：${results.length - failed.length}/${results.length} 通过`);
+  console.log(
+    `\n结果：${results.length - failed.length}/${results.length} 通过`,
+  );
   if (failed.length) process.exitCode = 1;
 } catch (err) {
   console.error("E2E 测试异常:", err.message);

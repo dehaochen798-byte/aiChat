@@ -104,12 +104,9 @@
         btnPreview ? "隐藏预览" : "预览效果"
       }}</el-button>
       <el-button @click="handleClose">取消</el-button>
-      <el-button
-        type="primary"
-        @click="handleSubmit"
-        :loading="loading"
-        >{{ isEdit ? "更新文章" : "创建文章" }}</el-button
-      >
+      <el-button type="primary" @click="handleSubmit" :loading="loading">{{
+        isEdit ? "更新文章" : "创建文章"
+      }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -185,7 +182,7 @@ watch(
         businessId.value = newVal.id;
       });
     }
-  }
+  },
 );
 
 const handleClose = () => {
@@ -341,7 +338,9 @@ const handleSubmit = async () => {
     emit("success");
   } catch (err) {
     // BUG-02 后请求失败会 reject Error，这里统一兜底并复位 loading
-    ElMessage.error(err instanceof Error ? err.message : "保存失败，请稍后再试");
+    ElMessage.error(
+      err instanceof Error ? err.message : "保存失败，请稍后再试",
+    );
   } finally {
     loading.value = false;
   }

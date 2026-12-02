@@ -23,7 +23,9 @@
             v-for="session in sessionList"
             :key="session.id"
             class="session-item"
-            :class="{ active: currentSession?.sessionId === String(session.id) }"
+            :class="{
+              active: currentSession?.sessionId === String(session.id),
+            }"
             @click="handleSessionClick(session)"
           >
             <div class="session-info">
@@ -141,7 +143,11 @@
               <p v-else>{{ item.content }}</p>
             </div>
             <div class="message-time">
-              {{ item.senderType === 1 || item.createdAt ? item.createdAt : "正在输入" }}
+              {{
+                item.senderType === 1 || item.createdAt
+                  ? item.createdAt
+                  : "正在输入"
+              }}
             </div>
           </div>
         </div>

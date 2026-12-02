@@ -17,15 +17,17 @@ import type {
   ConsultationSessions,
   SessionDialogDetail,
 } from "@/type/Consultations";
-import type { EmotionalResponse, EmotionalResponseRecord } from "@/type/Emotional";
+import type {
+  EmotionalResponse,
+  EmotionalResponseRecord,
+} from "@/type/Emotional";
 import type { AnalyticsOverviewResponse } from "@/type/DashBoard";
 
 const sleep = (ms = 180) => new Promise<void>((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString().slice(0, 19).replace("T", " ");
 
 /** 是否模拟接口失败：标题含关键字时触发（方便手动验证 loading 复位） */
-const shouldFail = (title?: string) =>
-  !!title && /FAIL|失败/i.test(title);
+const shouldFail = (title?: string) => !!title && /FAIL|失败/i.test(title);
 
 // ---------- 内存数据 ----------
 
@@ -241,7 +243,9 @@ const articlePage = async (params: {
   const current = Number(params.currentPage) || 1;
   const size = Number(params.size) || 10;
   return {
-    records: list.slice((current - 1) * size, current * size).map((a) => ({ ...a })),
+    records: list
+      .slice((current - 1) * size, current * size)
+      .map((a) => ({ ...a })),
     total: list.length,
     size,
     current,
@@ -271,13 +275,15 @@ const createArticle = async (
   data: CreateArticlePayload,
 ): Promise<KnowledgeArticleList> => {
   await sleep();
-  if (shouldFail(data.title)) throw new Error("模拟创建失败（标题含 FAIL/失败）");
+  if (shouldFail(data.title))
+    throw new Error("模拟创建失败（标题含 FAIL/失败）");
   const ts = now();
   const article = {
     id: String(++articleSeq),
     categoryId: data.categoryId,
     categoryName:
-      mockCategories.find((c) => c.id === data.categoryId)?.categoryName ?? "未分类",
+      mockCategories.find((c) => c.id === data.categoryId)?.categoryName ??
+      "未分类",
     title: data.title,
     content: data.content,
     summary: data.summary,
@@ -309,7 +315,8 @@ const updateArticle = async (
   data: CreateArticlePayload,
 ): Promise<KnowledgeArticleList> => {
   await sleep();
-  if (shouldFail(data.title)) throw new Error("模拟更新失败（标题含 FAIL/失败）");
+  if (shouldFail(data.title))
+    throw new Error("模拟更新失败（标题含 FAIL/失败）");
   const index = mockArticles.findIndex((a) => a.id === String(id));
   if (index < 0) throw new Error("文章不存在");
   // 类型 KnowledgeArticleList 未声明 content，用扩展对象承载以便编辑回填
@@ -324,7 +331,8 @@ const updateArticle = async (
     id: String(id),
     tagArray: data.tags ? data.tags.split(",").filter(Boolean) : [],
     categoryName:
-      mockCategories.find((c) => c.id === data.categoryId)?.categoryName ?? "未分类",
+      mockCategories.find((c) => c.id === data.categoryId)?.categoryName ??
+      "未分类",
     updatedAt: now(),
   } as MockArticle;
   mockArticles[index] = updated;
@@ -344,7 +352,9 @@ const publishArticleStatus = async (
   return { ...article };
 };
 
-const deleteArticle = async (id: string): Promise<{ code: number; message: string }> => {
+const deleteArticle = async (
+  id: string,
+): Promise<{ code: number; message: string }> => {
   await sleep();
   const index = mockArticles.findIndex((a) => a.id === String(id));
   if (index >= 0) mockArticles.splice(index, 1);
@@ -369,7 +379,9 @@ const getConsultationPage = async (params: {
   };
 };
 
-const getSessionDetail = async (sessionId: string): Promise<SessionDialogDetail[]> => {
+const getSessionDetail = async (
+  sessionId: string,
+): Promise<SessionDialogDetail[]> => {
   await sleep(80);
   return mockMessages.filter((m) => String(m.sessionId) === String(sessionId));
 };
@@ -385,7 +397,9 @@ const getEmotionalPage = async (): Promise<EmotionalResponse> => {
   };
 };
 
-const deleteEmotional = async (_id: string): Promise<{ code: number; message: string }> => {
+const deleteEmotional = async (
+  _id: string,
+): Promise<{ code: number; message: string }> => {
   await sleep();
   return { code: 200, message: "删除成功" };
 };
